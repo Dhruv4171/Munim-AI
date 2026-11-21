@@ -146,15 +146,14 @@ def parse_entry(text: str, today: date) -> Parsed | None:
                 txn_date=when or today,
             )
         # Otherwise adding/withdrawing money from an existing goal
-        if _GOAL_HINT.search(text) or _WITHDRAW.search(text):
-            signed = -amount if _WITHDRAW.search(text) else amount
-            return Parsed(
-                kind="goal_contribution",
-                amount_minor=signed,
-                goal=goal,
-                note=text,
-                txn_date=when or today,
-            )
+        signed = -amount if _WITHDRAW.search(text) else amount
+        return Parsed(
+            kind="goal_contribution",
+            amount_minor=signed,
+            goal=goal,
+            note=text,
+            txn_date=when or today,
+        )
 
     if _TRANSFER.search(text):
         match = re.search(r"\bfrom\s+([a-z]+)\s+to\s+([a-z]+)\b", text, re.I)

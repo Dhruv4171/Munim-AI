@@ -89,6 +89,12 @@ def test_goal_contribution_english_and_hinglish():
     assert p2.amount_minor == 200000
     assert p2.goal.lower() == "goa trip"
 
+    p3 = parse_entry("put 1000 into Laptop", TODAY)
+    assert p3 is not None
+    assert p3.kind == "goal_contribution"
+    assert p3.amount_minor == 100000
+    assert p3.goal.lower() == "laptop"
+
 
 def test_goal_creation():
     parsed = parse_entry("save 30000 for Goa trip by March", TODAY)

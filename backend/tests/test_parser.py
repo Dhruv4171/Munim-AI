@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+import pytest
+
+from app.agent.loop import plan_from_parsed
+from app.agent.parser import parse_entry
+
+
+TODAY = date(2026, 11, 21)
+YESTERDAY = TODAY - timedelta(days=1)
+
+
+def test_english_expense_with_payee():
+    parsed = parse_entry("spent 450 on groceries at dmart", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "expense"
+    assert parsed.amount_minor == 45000  # ₹450 = 45000 paise
+    assert parsed.category == "Groceries"
+    assert parsed.payee == "dmart"
+    assert parsed.txn_date == TODAY
+
+
+def test_hinglish_expense_sabzi():
+    parsed = parse_entry("sabzi 200", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "expense"
+    assert parsed.amount_minor == 20000  # ₹200 = 20000 paise
+    assert parsed.category == "Groceries"
+
+
+def test_hinglish_expense_with_yesterday_date():
+    parsed = parse_entry("kal 1500 petrol", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "expense"
+    assert parsed.amount_minor == 150000
+    assert parsed.category == "Transport"
+    assert parsed.txn_date == YESTERDAY
+
+
+def test_english_currency_symbol_and_k_suffix():
+    p1 = parse_entry("spent ₹1,250 on clothes", TODAY)
+    assert p1 is not None
+    assert p1.amount_minor == 125000
+    assert p1.category == "Shopping"
+
+    p2 = parse_entry("spent 2.5k on dinner", TODAY)
+    assert p2 is not None
+    assert p2.amount_minor == 250000
+    assert p2.category == "Dining"
+
+
+def test_hinglish_income_salary_aaya():
+    parsed = parse_entry("salary aaya 50000", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "income"
+    assert parsed.amount_minor == 5000000  # ₹50,000 = 5000000 paise
+    assert parsed.category == "Salary"
+
+
+def test_english_transfer_between_accounts():
+    parsed = parse_entry("transfer 5000 from bank to cash", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "transfer"
+    assert parsed.amount_minor == 500000
+    assert parsed.account == "bank"
+    assert parsed.to_account == "cash"
+
+
+def test_hinglish_transfer():
+    parsed = parse_entry("transfer 1000 bank se cash mein", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "transfer"
+    assert parsed.amount_minor == 100000
+    assert parsed.account == "bank"
+    assert parsed.to_account == "cash"
+
+
+def test_goal_contribution_english_and_hinglish():
+    p1 = parse_entry("add 2000 into goa trip", TODAY)
+    assert p1 is not None
+    assert p1.kind == "goal_contribution"
+    assert p1.amount_minor == 200000
+    assert p1.goal.lower() == "goa trip"
+
+    p2 = parse_entry("goa trip mein 2000 daal do", TODAY)
+    assert p2 is not None
+    assert p2.kind == "goal_contribution"
+    assert p2.amount_minor == 200000
+    assert p2.goal.lower() == "goa trip"
+
+
+def test_goal_withdrawal():
+    parsed = parse_entry("withdraw 500 from goa trip", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "goal_contribution"
+    assert parsed.amount_minor == -50000
+    assert parsed.goal.lower() == "goa trip"
+
+
+def test_plan_from_parsed_generates_proposals_without_model():
+    parsed = parse_entry("spent 300 on chai", TODAY)
+    assert parsed is not None
+    plan = plan_from_parsed(parsed)
+    assert plan.source == "rule"
+    assert plan.tool == "propose_transaction"
+    assert plan.arguments["type"] == "expense"
+    assert plan.arguments["amount"] == 300.0
+    assert plan.arguments["category"] == "Dining"
+
+
+def test_non_matching_phrases_return_none():
+    assert parse_entry("how am I doing this month?", TODAY) is None
+    assert parse_entry("show me my dashboard", TODAY) is None
+    assert parse_entry("hi", TODAY) is None
+

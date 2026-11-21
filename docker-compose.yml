@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: munim-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: munim
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d munim"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: munim-backend
+    restart: unless-stopped
+    environment:
+      MUNIM_DATABASE_URL: postgresql://munim_app:munim_dev_password@db:5432/munim
+      MUNIM_ADMIN_DATABASE_URL: postgresql://postgres:postgres_dev_password@db:5432/munim
+      MUNIM_APP_PASSWORD: munim_dev_password
+      MUNIM_SESSION_SECRET: dev-only-change-me-32-chars-minimum
+      MUNIM_COOKIE_SECURE: "false"
+      MUNIM_ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000"
+      MUNIM_LLM_PROVIDER: ollama
+      MUNIM_LLM_BASE_URL: http://host.docker.internal:11434
+      MUNIM_LLM_MODEL: qwen2.5:7b-instruct
+      MUNIM_ENV: dev
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: munim-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+

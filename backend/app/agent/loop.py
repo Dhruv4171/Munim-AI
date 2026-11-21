@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+
+from ..domain.money import rupees_to_paise
+from . import cards
+from .context import Snapshot
+from .llm import get_llm
+from .parser import Parsed, parse_entry
+from .prompts import system_prompt
+from .tools import (
+    Ctx,
+    ToolError,
+    ToolResult,
+    WRITE_TOOLS,
+    propose,
+    run_read,
+    validate_args,
+)
+
+logger = logging.getLogger("munim.agent")
+
+
+@dataclass
+class Plan:
+    tool: str | None = None
+    arguments: dict = field(default_factory=dict)
+    reply: str | None = None
+    source: str = "none"  # rule | llm | none
+
+
+def plan_from_parsed(parsed: Parsed) -> Plan:
+    amount = parsed.amount_minor / 100
+    when = parsed.txn_date.isoformat() if parsed.txn_date else None
+
+    if parsed.kind in ("expense", "income"):
+        return Plan(
+            "propose_transaction",
+            {
+                "type": parsed.kind,
+                "amount": amount,
+                "category": parsed.category,
+                "account": parsed.account,
+                "payee": parsed.payee,
+                "note": parsed.note,
+                "date": when,
+            },
+            source="rule",
+        )
+    if parsed.kind == "transfer":
+        return Plan(
+            "propose_transaction",
+            {
+                "type": "transfer",
+                "amount": amount,
+                "account": parsed.account,
+                "to_account": parsed.to_account,
+                "note": parsed.note,
+                "date": when,
+            },
+            source="rule",
+        )
+    if parsed.kind == "goal_contribution":
+        return Plan(
+            "propose_goal_contribution",
+            {"goal": parsed.goal, "amount": amount, "date": when},
+            source="rule",
+        )
+    return Plan()
+
+
+async def decide(text: str, snapshot: Snapshot, *, allow_llm: bool = True) -> Plan:
+    """Rule parser first; the model only sees what the rules could not parse."""
+    parsed = parse_entry(text, snapshot.profile.today())
+    if parsed is not None:
+        return plan_from_parsed(parsed)
+
+    if not allow_llm:
+        return Plan()
+
+    client = get_llm()
+    decision = await client.decide(system_prompt(snapshot), text)
+    if decision is None:
+        return Plan()
+    return Plan(decision.tool, decision.arguments, decision.reply, source="llm")
+
+
+async def execute(ctx: Ctx, plan: Plan) -> ToolResult:
+    if not plan.tool:
+        text = plan.reply or (
+            "I can log expenses, show your dashboard and track goals. "
+            "Try “spent 200 on tea”."
+        )
+        chips = [] if plan.reply else ["Add an expense", "Show dashboard", "My goals"]
+        extra = [cards.quick_replies(chips)] if chips else []
+        return ToolResult(extra, text, None)
+
+    try:
+        args = validate_args(plan.tool, plan.arguments)
+        if plan.tool in WRITE_TOOLS:
+            return await propose(ctx, plan.tool, args)
+        return await run_read(ctx, plan.tool, args)
+    except ToolError as exc:
+        logger.info("tool error in %s: %s", plan.tool, exc)
+        return ToolResult(
+            [cards.quick_replies(["Add an expense", "Show dashboard", "My goals"])],
+            f"I couldn't do that: {exc}",
+            plan.tool,
+        )
+    except Exception:
+        logger.exception("tool failed: %s", plan.tool)
+        return ToolResult(
+            [], "Something went wrong on my side. Nothing was saved.", plan.tool
+        )

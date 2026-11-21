@@ -67,6 +67,15 @@ def plan_from_parsed(parsed: Parsed) -> Plan:
             {"goal": parsed.goal, "amount": amount, "date": when},
             source="rule",
         )
+    if parsed.kind == "goal_create":
+        return Plan(
+            "propose_goal",
+            {
+                "name": (parsed.goal or "Savings Goal").title(),
+                "target_amount": parsed.amount_minor / 100,
+            },
+            source="rule",
+        )
     return Plan()
 
 
@@ -94,6 +103,19 @@ async def decide(text: str, snapshot: Snapshot, *, allow_llm: bool = True) -> Pl
 
 
 async def execute(ctx: Ctx, plan: Plan) -> ToolResult:
+    if plan.tool == "guide_goal":
+        return ToolResult(
+            [cards.quick_replies(["save 30000 for Goa trip", "save 50000 for Emergency Fund", "save 20000 for Laptop"])],
+            "Tell me what you're saving for and how much! For example: “save 30000 for Goa trip” or tap one below:",
+            None,
+        )
+    if plan.tool == "guide_expense":
+        return ToolResult(
+            [cards.quick_replies(["spent 450 on groceries at dmart", "sabzi 200", "chai 50", "petrol 1500"])],
+            "Tell me what you spent! For example: “spent 450 on groceries at dmart”, “sabzi 200”, or tap one below:",
+            None,
+        )
+
     if not plan.tool:
         text = plan.reply or (
             "I can log expenses, show your dashboard and track goals. "

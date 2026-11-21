@@ -42,7 +42,10 @@ _GOAL_TAIL = re.compile(
     re.I,
 )
 _GOAL_FOR = re.compile(
-    r"\b(?:save|saving|keep)\b.*?\bfor\s+(?P<goal>[a-z][a-z0-9 &'.-]{1,40})$", re.I
+    r"\b(?:save|saving|keep)\b.*?\bfor\s+(?:a\s+)?(?P<goal>[a-z][a-z0-9 &'.-]{1,40}?)(?:\s+by\s+.*)?$", re.I
+)
+_GOAL_CREATE_DIRECT = re.compile(
+    r"\b(?:create|new|set)\s+goal\s+(?:for\s+)?(?P<goal>[a-z][a-z0-9 &'.-]{1,40}?)(?:\s+by\s+.*)?$", re.I
 )
 _GOAL_FROM = re.compile(
     r"\b(?:withdraw|nikal\w*|remove|take out|wapis)\b.*?\b(?:from|se)\s+(?P<goal>[a-z][a-z0-9 &'.-]{1,40})$", re.I
@@ -93,7 +96,7 @@ def _date(text: str, today: date) -> date | None:
 
 
 def _goal_name(text: str) -> str | None:
-    for pattern in (_GOAL_VERB_TAIL, _GOAL_HEAD, _GOAL_TAIL, _GOAL_FOR, _GOAL_FROM):
+    for pattern in (_GOAL_VERB_TAIL, _GOAL_HEAD, _GOAL_TAIL, _GOAL_FOR, _GOAL_CREATE_DIRECT, _GOAL_FROM):
         match = pattern.search(text)
         if match:
             name = match.group("goal").strip(" .")
@@ -131,16 +134,27 @@ def parse_entry(text: str, today: date) -> Parsed | None:
     when = _date(text, today)
     account = _account(text)
 
-    if _GOAL_HINT.search(text) and _goal_name(text):
+    if _goal_name(text):
         goal = _goal_name(text)
-        signed = -amount if _WITHDRAW.search(text) else amount
-        return Parsed(
-            kind="goal_contribution",
-            amount_minor=signed,
-            goal=goal,
-            note=text,
-            txn_date=when or today,
-        )
+        # Check if creating a new goal: "save 30000 for Goa trip"
+        if re.search(r"\b(?:save|saving)\b.*?\bfor\b", text, re.I) or re.search(r"\b(?:create|new|set)\s+goal\b", text, re.I):
+            return Parsed(
+                kind="goal_create",
+                amount_minor=amount,
+                goal=goal,
+                note=text,
+                txn_date=when or today,
+            )
+        # Otherwise adding/withdrawing money from an existing goal
+        if _GOAL_HINT.search(text) or _WITHDRAW.search(text):
+            signed = -amount if _WITHDRAW.search(text) else amount
+            return Parsed(
+                kind="goal_contribution",
+                amount_minor=signed,
+                goal=goal,
+                note=text,
+                txn_date=when or today,
+            )
 
     if _TRANSFER.search(text):
         match = re.search(r"\bfrom\s+([a-z]+)\s+to\s+([a-z]+)\b", text, re.I)
@@ -235,6 +249,11 @@ def parse_query(text: str) -> tuple[str, dict] | None:
         return None
 
     period = _detect_period(text)
+
+    if re.search(r"\b(create\s+a?\s*goal|add\s+a?\s*goal|new\s+goal)\b", text, re.I):
+        return "guide_goal", {}
+    if re.search(r"\b(add\s+an?\s*expense|log\s+an?\s*expense|add\s+expense)\b", text, re.I):
+        return "guide_expense", {}
 
     if _DASHBOARD_PATTERNS.search(text):
         return "get_dashboard", {"period": period}

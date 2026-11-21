@@ -90,6 +90,19 @@ def test_goal_contribution_english_and_hinglish():
     assert p2.goal.lower() == "goa trip"
 
 
+def test_goal_creation():
+    parsed = parse_entry("save 30000 for Goa trip by March", TODAY)
+    assert parsed is not None
+    assert parsed.kind == "goal_create"
+    assert parsed.amount_minor == 3000000
+    assert parsed.goal.lower() == "goa trip"
+
+    plan = plan_from_parsed(parsed)
+    assert plan.tool == "propose_goal"
+    assert plan.arguments["name"] == "Goa Trip"
+    assert plan.arguments["target_amount"] == 30000.0
+
+
 def test_goal_withdrawal():
     parsed = parse_entry("withdraw 500 from goa trip", TODAY)
     assert parsed is not None

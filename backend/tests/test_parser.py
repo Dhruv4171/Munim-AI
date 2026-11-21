@@ -153,6 +153,18 @@ def test_parse_query_read_intents():
     assert q6 is not None
     assert q6[0] == "get_account_balances"
 
+    # Missing amount
+    q7 = parse_query("I spend some amount on partying")
+    assert q7 is not None
+    assert q7[0] == "ask_amount"
+    assert q7[1]["detail"] == "partying"
+    assert q7[1]["category"] == "Entertainment"
+
+    # Bare numbers
+    p_bare = parse_entry("1500", TODAY)
+    assert p_bare is not None
+    assert p_bare.amount_minor == 150000
+
     # Unknown
     assert parse_query("tell me a joke") is None
 

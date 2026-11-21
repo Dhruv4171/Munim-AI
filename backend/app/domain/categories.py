@@ -12,7 +12,7 @@ EXPENSE_SEED: list[tuple[str, list[str]]] = [
     ("Health", ["health", "medical", "doctor", "medicine", "pharmacy", "hospital", "gym"]),
     ("Education", ["education", "school", "college", "course", "books", "tuition"]),
     ("Shopping", ["shopping", "clothes", "amazon", "flipkart", "myntra", "shoes"]),
-    ("Entertainment", ["entertainment", "movie", "netflix", "spotify", "game", "concert"]),
+    ("Entertainment", ["entertainment", "movie", "netflix", "spotify", "game", "concert", "party", "partying", "club", "drinks", "pub", "outing"]),
     ("Travel", ["travel", "flight", "hotel", "irctc", "train ticket"]),
     ("Personal Care", ["personal care", "salon", "haircut", "spa", "grooming"]),
     ("Gifts & Donations", ["gift", "donation", "charity", "wedding gift"]),

@@ -185,11 +185,12 @@ def parse_entry(text: str, today: date) -> Parsed | None:
         )
 
     category = guess_category(text, "expense")
-    if _EXPENSE.search(text) or category:
+    is_bare_number = text.replace(",", "").replace(".", "").replace("₹", "").replace("rs", "").replace("inr", "").strip().isdigit()
+    if _EXPENSE.search(text) or category or _CURRENCY.search(text) or _K_SUFFIX.search(text) or is_bare_number:
         return Parsed(
             kind="expense",
             amount_minor=amount,
-            category=category,
+            category=category or "Other",
             account=account,
             payee=_payee(text),
             note=text,
@@ -254,6 +255,16 @@ def parse_query(text: str) -> tuple[str, dict] | None:
         return "guide_goal", {}
     if re.search(r"\b(add\s+an?\s*expense|log\s+an?\s*expense|add\s+expense)\b", text, re.I):
         return "guide_expense", {}
+
+    # Expense or income intent with missing amount
+    if _EXPENSE.search(text) and not _amount_minor(text):
+        category = guess_category(text, "expense")
+        match = re.search(r"\b(?:on|for|pe|in)\s+([a-z0-9 &'.-]{2,30})", text, re.I)
+        detail = match.group(1).strip() if match else None
+        return "ask_amount", {"category": category, "detail": detail}
+
+    if _INCOME.search(text) and not _amount_minor(text):
+        return "ask_income_amount", {}
 
     if _DASHBOARD_PATTERNS.search(text):
         return "get_dashboard", {"period": period}

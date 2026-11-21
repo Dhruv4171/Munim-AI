@@ -115,6 +115,23 @@ async def execute(ctx: Ctx, plan: Plan) -> ToolResult:
             "Tell me what you spent! For example: “spent 450 on groceries at dmart”, “sabzi 200”, or tap one below:",
             None,
         )
+    if plan.tool == "ask_amount":
+        category = plan.arguments.get("category")
+        detail = plan.arguments.get("detail")
+        target = detail or (category.lower() if category else "that")
+        summary = f"How much did you spend on {target}? Tell me the amount:"
+        chips = [f"spent 500 on {target}", f"spent 1000 on {target}", f"spent 2000 on {target}", f"spent 5000 on {target}"]
+        return ToolResult(
+            [cards.quick_replies(chips)],
+            summary,
+            None,
+        )
+    if plan.tool == "ask_income_amount":
+        return ToolResult(
+            [cards.quick_replies(["salary aaya 50000", "received 25000", "received 10000"])],
+            "How much income did you receive?",
+            None,
+        )
 
     if not plan.tool:
         text = plan.reply or (

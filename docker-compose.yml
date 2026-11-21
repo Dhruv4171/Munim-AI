@@ -17,6 +17,15 @@ services:
       timeout: 3s
       retries: 10
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: munim-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   backend:
     build:
       context: ./backend
@@ -31,8 +40,8 @@ services:
       MUNIM_COOKIE_SECURE: "false"
       MUNIM_ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000"
       MUNIM_LLM_PROVIDER: ollama
-      MUNIM_LLM_BASE_URL: http://host.docker.internal:11434
-      MUNIM_LLM_MODEL: qwen2.5:7b-instruct
+      MUNIM_LLM_BASE_URL: http://ollama:11434
+      MUNIM_LLM_MODEL: qwen2.5:1.5b-instruct
       MUNIM_ENV: dev
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -41,6 +50,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      ollama:
+        condition: service_started
 
   frontend:
     build:
@@ -55,4 +66,4 @@ services:
 
 volumes:
   pgdata:
-
+  ollama_data:

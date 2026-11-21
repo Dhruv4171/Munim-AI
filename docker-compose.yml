@@ -42,6 +42,7 @@ services:
       MUNIM_LLM_PROVIDER: ollama
       MUNIM_LLM_BASE_URL: http://ollama:11434
       MUNIM_LLM_MODEL: qwen2.5:1.5b-instruct
+      MUNIM_LLM_TIMEOUT_S: "60"
       MUNIM_ENV: dev
     extra_hosts:
       - "host.docker.internal:host-gateway"

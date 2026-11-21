@@ -183,3 +183,72 @@ def parse_entry(text: str, today: date) -> Parsed | None:
         )
 
     return None
+
+
+_DASHBOARD_PATTERNS = re.compile(
+    r"\b(dashboard|overview|how am i doing|how am i|kaisa chal raha|dikhao dashboard)\b",
+    re.I,
+)
+_GOALS_PATTERNS = re.compile(
+    r"\b(goals|my goals|savings goals|target|targets|goals dikhao)\b",
+    re.I,
+)
+_SPENDING_PATTERNS = re.compile(
+    r"\b(spending|where did my money go|category-wise|spent by category|kharcha kahan)\b",
+    re.I,
+)
+_SAVINGS_PATTERNS = re.compile(
+    r"\b(savings|saved|save|saving|kitna bacha|savings summary)\b",
+    re.I,
+)
+_BUDGET_PATTERNS = re.compile(
+    r"\b(budget|budgets|budget status|budget check|kitna budget)\b",
+    re.I,
+)
+_BALANCES_PATTERNS = re.compile(
+    r"\b(balance|balances|account balance|account balances|kitna paisa hai)\b",
+    re.I,
+)
+_REWARDS_PATTERNS = re.compile(
+    r"\b(reward|rewards|points|badges|streak|streak check)\b",
+    re.I,
+)
+
+
+def _detect_period(text: str) -> str:
+    lowered = text.lower()
+    if "last week" in lowered or "pichle hafte" in lowered:
+        return "last_week"
+    if "week" in lowered or "hafte" in lowered:
+        return "this_week"
+    if "last month" in lowered or "pichle mahine" in lowered:
+        return "last_month"
+    if "year" in lowered or "saal" in lowered:
+        return "this_year"
+    return "this_month"
+
+
+def parse_query(text: str) -> tuple[str, dict] | None:
+    """Parse common read questions without needing any model."""
+    text = text.strip()
+    if not text:
+        return None
+
+    period = _detect_period(text)
+
+    if _DASHBOARD_PATTERNS.search(text):
+        return "get_dashboard", {"period": period}
+    if _GOALS_PATTERNS.search(text):
+        return "get_goals", {}
+    if _SPENDING_PATTERNS.search(text):
+        return "get_spending_by_category", {"period": period}
+    if _SAVINGS_PATTERNS.search(text):
+        return "get_savings_summary", {"period": period}
+    if _BUDGET_PATTERNS.search(text):
+        return "get_budget_status", {}
+    if _BALANCES_PATTERNS.search(text):
+        return "get_account_balances", {}
+    if _REWARDS_PATTERNS.search(text):
+        return "get_rewards", {}
+
+    return None

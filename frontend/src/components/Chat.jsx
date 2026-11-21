@@ -212,7 +212,7 @@ export default function Chat({ user, onRequireAuth }) {
   };
 
   return (
-    <div className="flex-1 flex flex-col justify-between max-w-2xl w-full mx-auto h-[calc(100vh-65px)] overflow-hidden">
+    <div className="flex-1 flex flex-col justify-between max-w-3xl w-full mx-auto h-full min-h-0 overflow-hidden">
       {/* Message feed */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.map((msg) => {

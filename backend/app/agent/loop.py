@@ -7,7 +7,7 @@ from ..domain.money import rupees_to_paise
 from . import cards
 from .context import Snapshot
 from .llm import get_llm
-from .parser import Parsed, parse_entry
+from .parser import Parsed, parse_entry, parse_query
 from .prompts import system_prompt
 from .tools import (
     Ctx,
@@ -72,9 +72,16 @@ def plan_from_parsed(parsed: Parsed) -> Plan:
 
 async def decide(text: str, snapshot: Snapshot, *, allow_llm: bool = True) -> Plan:
     """Rule parser first; the model only sees what the rules could not parse."""
+    # 1. Transaction and goal entries (proposals)
     parsed = parse_entry(text, snapshot.profile.today())
     if parsed is not None:
         return plan_from_parsed(parsed)
+
+    # 2. Common queries without needing any model
+    query = parse_query(text)
+    if query is not None:
+        tool, args = query
+        return Plan(tool, args, source="rule")
 
     if not allow_llm:
         return Plan()

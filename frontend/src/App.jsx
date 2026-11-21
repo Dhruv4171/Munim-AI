@@ -48,14 +48,14 @@ export default function App() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#0a0e17] text-white">
+    <div className="flex flex-col h-screen w-full bg-[#0a0e17] text-white overflow-hidden">
       <Header
         user={user}
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 flex flex-col">
+      <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
         <Chat
           user={user}
           onRequireAuth={() => setAuthModalOpen(true)}

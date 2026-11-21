@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.agent.loop import plan_from_parsed
-from app.agent.parser import parse_entry
+from app.agent.parser import parse_entry, parse_query
 
 
 TODAY = date(2026, 11, 21)
@@ -109,8 +109,37 @@ def test_plan_from_parsed_generates_proposals_without_model():
     assert plan.arguments["category"] == "Dining"
 
 
-def test_non_matching_phrases_return_none():
-    assert parse_entry("how am I doing this month?", TODAY) is None
-    assert parse_entry("show me my dashboard", TODAY) is None
-    assert parse_entry("hi", TODAY) is None
+def test_parse_query_read_intents():
+    # Dashboard
+    q1 = parse_query("Show dashboard")
+    assert q1 is not None
+    assert q1[0] == "get_dashboard"
+
+    q2 = parse_query("how am I doing this week?")
+    assert q2 is not None
+    assert q2[0] == "get_dashboard"
+    assert q2[1]["period"] == "this_week"
+
+    # Goals
+    q3 = parse_query("my goals")
+    assert q3 is not None
+    assert q3[0] == "get_goals"
+
+    # Spending
+    q4 = parse_query("where did my money go?")
+    assert q4 is not None
+    assert q4[0] == "get_spending_by_category"
+
+    # Savings
+    q5 = parse_query("how much did I save this month?")
+    assert q5 is not None
+    assert q5[0] == "get_savings_summary"
+
+    # Balances
+    q6 = parse_query("account balances")
+    assert q6 is not None
+    assert q6[0] == "get_account_balances"
+
+    # Unknown
+    assert parse_query("tell me a joke") is None
 

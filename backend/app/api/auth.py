@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from ..config import settings
-from ..db import resolve_identity, user_tx
+from ..db import check_user_exists, get_dev_users, resolve_identity, user_tx
 from ..domain.categories import ensure_seed
 from ..domain.models import load_profile
 from ..security import (
@@ -14,7 +14,7 @@ from ..security import (
     create_session_token,
     verify_provider_token,
 )
-from .deps import current_user_id, unauthorized
+from .deps import bad_request, conflict, current_user_id, not_found, unauthorized
 from .sse import profile_json
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,6 +25,15 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 class DevLogin(BaseModel):
     email: str
     name: str | None = None
+
+
+class SignUpRequest(BaseModel):
+    email: str
+    name: str
+
+
+class LoginRequest(BaseModel):
+    email: str
 
 
 class ProviderSession(BaseModel):
@@ -52,6 +61,40 @@ async def _session_for(
         profile = await load_profile(conn, user_id)
     _set_session(response, create_session_token(user_id))
     return profile_json(profile)
+
+
+@router.post("/signup")
+async def signup(body: SignUpRequest, response: Response):
+    email = body.email.strip().lower()
+    name = body.name.strip()
+    if not _EMAIL.match(email):
+        raise bad_request("Enter a valid email address.")
+    if not name or len(name) < 2:
+        raise bad_request("Display name must be at least 2 characters.")
+
+    if await check_user_exists(email):
+        raise conflict("An account with this email already exists. Please sign in instead.")
+
+    return await _session_for(response, "dev", email, email, name)
+
+
+@router.post("/login")
+async def login(body: LoginRequest, response: Response):
+    email = body.email.strip().lower()
+    if not _EMAIL.match(email):
+        raise bad_request("Enter a valid email address.")
+
+    if not await check_user_exists(email):
+        raise not_found("No account found with this email. Please create an account first.")
+
+    return await _session_for(response, "dev", email, email, None)
+
+
+@router.get("/dev-users")
+async def list_available_users():
+    if settings.env != "dev":
+        return []
+    return await get_dev_users()
 
 
 @router.post("/dev-login")

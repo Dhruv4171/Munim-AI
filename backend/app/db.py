@@ -70,3 +70,18 @@ async def resolve_identity(
             row = await cur.fetchone()
             assert row is not None
             return row["id"]
+
+
+async def check_user_exists(email: str) -> bool:
+    async with pool().connection() as conn:
+        cur = await conn.execute("select user_exists(%s) as exists", (email.strip().lower(),))
+        row = await cur.fetchone()
+        return bool(row and row["exists"])
+
+
+async def get_dev_users() -> list[dict[str, str]]:
+    async with pool().connection() as conn:
+        cur = await conn.execute("select email, display_name from list_dev_users()")
+        rows = await cur.fetchall()
+        return [{"email": r["email"], "name": r["display_name"] or r["email"].split("@")[0]} for r in rows]
+

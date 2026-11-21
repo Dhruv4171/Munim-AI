@@ -21,9 +21,16 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
         body: JSON.stringify({ email: email.trim(), name: name.trim() }),
       });
 
-      const data = await res.json();
+      const text = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
+
       if (!res.ok) {
-        throw new Error(data?.error?.message || 'Failed to sign in');
+        throw new Error(data?.error?.message || (res.status === 502 ? 'Backend is reconnecting, please try again in a few seconds.' : `Server error (${res.status})`));
       }
 
       onLoginSuccess(data);

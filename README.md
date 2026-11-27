@@ -174,7 +174,3 @@ pytest
 4. **Row-Level Security**: API queries execute under scoped database transactions where PostgreSQL RLS policies guarantee zero data leakage between different user accounts.
 
 ---
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).

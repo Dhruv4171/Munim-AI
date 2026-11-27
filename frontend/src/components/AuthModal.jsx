@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sparkles, UserPlus, LogIn, Users, CheckCircle2 } from 'lucide-react';
+import { X, Check, UserPlus, LogIn, Users } from 'lucide-react';
 
 export default function AuthModal({
   isOpen,
@@ -63,9 +63,9 @@ export default function AuthModal({
         const errorMsg =
           data?.error?.message ||
           (res.status === 404
-            ? 'No account found with this email. Please switch to Create Account.'
+            ? 'No account found with this email. Switch to "Create Account" to get started.'
             : res.status === 409
-            ? 'An account already exists with this email. Please switch to Sign In.'
+            ? 'An account already exists with this email. Please switch to "Sign In".'
             : `Server error (${res.status})`);
         throw new Error(errorMsg);
       }
@@ -100,44 +100,75 @@ export default function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-      <div className="glass-card w-full max-w-md p-6 relative border-slate-700/80 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#1D2A24]/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
+      <div className="w-full max-w-[420px] bg-[#FBF8F3] text-[#1D2A24] rounded-[28px] sm:rounded-[36px] p-6 sm:p-7 relative border border-[#E7E1D6] shadow-[0_20px_60px_-15px_rgba(29,42,36,0.25)] flex flex-col gap-5 my-auto">
         {allowClose && (
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
+            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#F4F0E6] text-[#5A6560] hover:text-[#1D2A24] hover:bg-[#E7E1D6] flex items-center justify-center transition-colors"
+            title="Close"
           >
             <X size={18} />
           </button>
         )}
 
-        <div className="space-y-1 mb-5">
-          <div className="flex items-center gap-2 text-cyan-400">
-            <Sparkles size={18} />
-            <span className="text-xs font-bold uppercase tracking-wider">Munim Money Assistant</span>
+        {/* Brand Header */}
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#1F6F54] text-white flex items-center justify-center font-bold text-2xl shadow-sm">
+            M
           </div>
-          <h2 className="text-xl font-bold text-white">
-            {mode === 'signup' ? 'Create Your Account' : 'Sign In to Your Account'}
+          <div>
+            <div className="font-bold text-xl leading-tight">Munim</div>
+            <div className="text-xs text-[#5A6560]">AI Money Assistant</div>
+          </div>
+        </div>
+
+        {/* Headline & Value Prop */}
+        <div className="flex flex-col gap-1.5">
+          <h2 className="text-2xl font-bold leading-tight text-[#1D2A24]">
+            {mode === 'signup' ? 'Create Your Account' : 'Welcome back.'}
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-sm text-[#5A6560] leading-relaxed">
             {mode === 'signup'
-              ? 'Each user gets an isolated PostgreSQL ledger, personal goals, and automated RLS security.'
-              : 'Welcome back! Sign in to access your financial records and transactions.'}
+              ? 'Get your isolated PostgreSQL ledger, automated financial tracking, and personal goals.'
+              : 'Sign in to access your transactions, charts, and budget insights in chat.'}
           </p>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex rounded-lg bg-slate-900/90 p-1 mb-5 border border-white/5">
+        {/* Benefit Bullet Points */}
+        <ul className="flex flex-col gap-2.5 text-xs sm:text-[13px] text-[#1D2A24]">
+          <li className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-full bg-[#E3F1EA] text-[#14573F] flex items-center justify-center flex-none">
+              <Check size={14} strokeWidth={2.4} />
+            </span>
+            <span>Log spending by typing in English or Hinglish</span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-full bg-[#E3F1EA] text-[#14573F] flex items-center justify-center flex-none">
+              <Check size={14} strokeWidth={2.4} />
+            </span>
+            <span>See your dashboard and charts right in chat</span>
+          </li>
+          <li className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-full bg-[#E3F1EA] text-[#14573F] flex items-center justify-center flex-none">
+              <Check size={14} strokeWidth={2.4} />
+            </span>
+            <span>Set savings goals and earn reward points</span>
+          </li>
+        </ul>
+
+        {/* Tab Toggle */}
+        <div className="flex rounded-full bg-[#F4F0E6] p-1 border border-[#E7E1D6]">
           <button
             type="button"
             onClick={() => {
               setMode('signup');
               setError(null);
             }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all flex items-center justify-center gap-1.5 ${
               mode === 'signup'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-white text-[#1D2A24] shadow-xs'
+                : 'text-[#5A6560] hover:text-[#1D2A24]'
             }`}
           >
             <UserPlus size={14} />
@@ -149,10 +180,10 @@ export default function AuthModal({
               setMode('login');
               setError(null);
             }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all flex items-center justify-center gap-1.5 ${
               mode === 'login'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-white text-[#1D2A24] shadow-xs'
+                : 'text-[#5A6560] hover:text-[#1D2A24]'
             }`}
           >
             <LogIn size={14} />
@@ -161,15 +192,16 @@ export default function AuthModal({
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+          <div className="p-3 rounded-2xl bg-[#FBEFD5] border border-[#F2DDB0] text-[#7A4A00] text-xs font-medium">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Form Inputs */}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {mode === 'signup' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-[#1D2A24] mb-1">
                 Display Name
               </label>
               <input
@@ -177,14 +209,14 @@ export default function AuthModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-lg bg-slate-900/80 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-400 transition-colors"
+                className="w-full h-11 px-3.5 rounded-2xl bg-white border border-[#CFC7B6] text-[#1D2A24] text-sm focus:outline-none focus:border-[#1F6F54] focus:ring-1 focus:ring-[#1F6F54] transition-all"
                 placeholder="e.g. Aman Sharma"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-[#1D2A24] mb-1">
               Email Address
             </label>
             <input
@@ -192,7 +224,7 @@ export default function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-lg bg-slate-900/80 border border-white/10 text-white text-sm focus:outline-none focus:border-cyan-400 transition-colors"
+              className="w-full h-11 px-3.5 rounded-2xl bg-white border border-[#CFC7B6] text-[#1D2A24] text-sm focus:outline-none focus:border-[#1F6F54] focus:ring-1 focus:ring-[#1F6F54] transition-all"
               placeholder="e.g. aman@example.com"
             />
           </div>
@@ -200,7 +232,7 @@ export default function AuthModal({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold text-sm transition-all shadow-lg shadow-cyan-500/20 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full h-12 mt-1 rounded-full bg-[#1F6F54] hover:bg-[#185943] text-white font-semibold text-sm transition-all shadow-sm disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -218,61 +250,33 @@ export default function AuthModal({
           </button>
         </form>
 
-        {/* Quick Account Switcher for Dev / Testing */}
+        {/* Dev Quick Switcher */}
         {devUsers.length > 0 && (
-          <div className="mt-6 pt-5 border-t border-white/10">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-2">
-              <Users size={14} className="text-cyan-400" />
-              <span>Or switch to an existing account:</span>
+          <div className="pt-3 border-t border-[#E7E1D6]">
+            <div className="flex items-center gap-1.5 text-xs text-[#5A6560] mb-2 font-medium">
+              <Users size={14} className="text-[#1F6F54]" />
+              <span>Quick switch existing account:</span>
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar">
               {devUsers.slice(0, 6).map((u) => (
                 <button
                   key={u.email}
                   type="button"
                   onClick={() => handleQuickSwitch(u.email)}
                   disabled={loading}
-                  className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 hover:text-cyan-300 text-xs transition-colors flex items-center gap-1"
+                  className="px-3 py-1 rounded-full bg-white hover:bg-[#E3F1EA] border border-[#CFC7B6] hover:border-[#1F6F54] text-[#1D2A24] text-xs transition-colors flex items-center gap-1"
                 >
-                  <span className="font-medium">{u.name}</span>
-                  <span className="text-[10px] text-slate-500 font-mono">({u.email.split('@')[0]})</span>
+                  <span className="font-semibold">{u.name}</span>
+                  <span className="text-[10px] text-[#5A6560]">({u.email.split('@')[0]})</span>
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        <div className="mt-5 text-center">
-          {mode === 'signup' ? (
-            <p className="text-xs text-slate-400">
-              Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                className="text-cyan-400 hover:underline font-medium"
-              >
-                Sign In
-              </button>
-            </p>
-          ) : (
-            <p className="text-xs text-slate-400">
-              Don't have an account yet?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signup');
-                  setError(null);
-                }}
-                className="text-cyan-400 hover:underline font-medium"
-              >
-                Create Account
-              </button>
-            </p>
-          )}
-        </div>
+        <p className="text-[11px] text-[#5A6560] text-center leading-normal">
+          By continuing you agree to the Terms and Privacy Policy, including how your messages are processed by an AI model.
+        </p>
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..domain import insights, pending as pending_domain
+from ..domain import insights
+from ..domain import pending as pending_domain
 from ..domain import transactions as txn_domain
 from ..domain.categories import resolve_account, resolve_category
 from ..domain.goals import (
@@ -144,6 +145,16 @@ class ProposeContributionArgs(BaseModel):
     date: str | None = None
 
 
+class SetSalaryBudgetArgs(BaseModel):
+    salary: float | None = Field(default=None, ge=0)
+    spending_budget: float | None = Field(default=None, ge=0)
+    spending_percent: float | None = Field(default=None, ge=1, le=100)
+
+
+class SetLanguageArgs(BaseModel):
+    language: str = Field(description="The preferred language: 'hinglish', 'english', or 'hindi'")
+
+
 MODELS: dict[str, type[BaseModel]] = {
     "get_dashboard": GetDashboardArgs,
     "get_spending_by_category": GetSpendingArgs,
@@ -153,6 +164,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "get_goals": GetGoalsArgs,
     "get_rewards": GetRewardsArgs,
     "get_account_balances": GetBalancesArgs,
+    "set_salary_budget": SetSalaryBudgetArgs,
+    "set_language": SetLanguageArgs,
     "propose_transaction": ProposeTxArgs,
     "propose_transaction_edit": ProposeEditArgs,
     "propose_transaction_delete": ProposeDeleteArgs,
@@ -247,6 +260,18 @@ TOOL_SPECS: list[dict] = [
         "kind": "write",
         "description": "Draft adding money to a goal, or withdrawing with a negative amount. The user confirms.",
         "model": ProposeContributionArgs,
+    },
+    {
+        "name": "set_salary_budget",
+        "kind": "write",
+        "description": "Configure the user's monthly salary and/or spending budget limit in rupees.",
+        "model": SetSalaryBudgetArgs,
+    },
+    {
+        "name": "set_language",
+        "kind": "write",
+        "description": "Set the user's preferred conversation language: 'hinglish', 'english', or 'hindi'.",
+        "model": SetLanguageArgs,
     },
 ]
 
@@ -436,26 +461,94 @@ async def run_read(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
         return ToolResult([cards.rewards_summary(data)], summary, name)
 
     if name == "get_account_balances":
-        cur = await ctx.conn.execute(
-            """select account_id, name, type, balance_minor
-                 from account_balances where user_id = %s order by account_id""",
-            (str(ctx.user_id),),
-        )
-        rows = [
-            {
-                "account_id": row["account_id"],
-                "name": row["name"],
-                "type": row["type"],
-                "balance_minor": int(row["balance_minor"]),
-            }
-            for row in await cur.fetchall()
-        ]
+        from ..domain.accounts import list_balances
+        rows = await list_balances(ctx.conn, ctx.user_id)
         total = sum(row["balance_minor"] for row in rows)
         return ToolResult(
             [cards.account_balances(rows, total)],
             f"Your accounts hold {format_inr(total)} in total.",
             name,
         )
+
+    if name == "set_salary_budget":
+        assert isinstance(args, SetSalaryBudgetArgs)
+        sets = []
+        vals = []
+        sal_minor = None
+        budget_minor = None
+
+        if args.salary is not None:
+            sal_minor = rupees_to_paise(args.salary)
+            sets.append("monthly_income_minor = %s")
+            vals.append(sal_minor)
+
+        if args.spending_budget is not None:
+            budget_minor = rupees_to_paise(args.spending_budget)
+            sets.append("spending_budget_minor = %s")
+            vals.append(budget_minor)
+        elif args.spending_percent is not None and (sal_minor or ctx.profile.monthly_income_minor):
+            base_sal = sal_minor if sal_minor is not None else ctx.profile.monthly_income_minor
+            budget_minor = int(base_sal * (args.spending_percent / 100))
+            sets.append("spending_budget_minor = %s")
+            vals.append(budget_minor)
+
+        if sets:
+            vals.append(str(ctx.user_id))
+            await ctx.conn.execute(
+                f"update profiles set {', '.join(sets)} where id = %s",
+                vals,
+            )
+
+        if sal_minor and not budget_minor and not getattr(ctx.profile, "spending_budget_minor", None):
+            chips = [
+                f"spend 50% ({format_inr(int(sal_minor * 0.5))})",
+                f"spend 60% ({format_inr(int(sal_minor * 0.6))})",
+                f"spend 70% ({format_inr(int(sal_minor * 0.7))})",
+                f"spend 80% ({format_inr(int(sal_minor * 0.8))})",
+            ]
+            summary = (
+                f"Monthly salary {format_inr(sal_minor)} save ho gaya hai.\n\n"
+                f"Aap monthly kharche ke liye kitna hissa rakhna chahte hain? Neeche se percentage choose karein ya amount batayein:"
+            )
+            return ToolResult([cards.quick_replies(chips)], summary, name)
+
+        res_parts = []
+        if sal_minor:
+            res_parts.append(f"monthly salary: {format_inr(sal_minor)}")
+        if budget_minor:
+            res_parts.append(f"monthly spending limit: {format_inr(budget_minor)}")
+
+        summary = (
+            f"{' aur '.join(res_parts)} set ho gaya hai.\n"
+            f"Agar aapka kharcha limit cross karega toh main alert kar dunga!"
+        )
+        return ToolResult([cards.quick_replies(["Show dashboard", "Add expense", "My goals"])], summary, name)
+
+    if name == "set_language":
+        assert isinstance(args, SetLanguageArgs)
+        lang = args.language.lower().strip()
+        if "hinglish" in lang:
+            normalized = "hinglish"
+            summary = "Bilkul! Ab se main aapke saath Hinglish me baat karunga. Aaj koi kharcha ya budget check karna hai?"
+            chips = ["Show dashboard", "Add expense", "Meri salary kitni hai"]
+        elif "eng" in lang:
+            normalized = "english"
+            summary = "Sure! I have switched my language to English. How can I help you with your finances today?"
+            chips = ["Show dashboard", "Add expense", "What is my salary"]
+        elif "hin" in lang or "हिंदी" in lang:
+            normalized = "hindi"
+            summary = "बिल्कुल! अब से मैं आपसे हिंदी में बात करूँगा। आज आपका क्या खर्च या बजट चेक करना है?"
+            chips = ["डैशबोर्ड दिखाओ", "खर्च जोड़ो", "मेरी सैलरी कितनी है"]
+        else:
+            normalized = "hinglish"
+            summary = "Bilkul! Ab se main aapke saath Hinglish me baat karunga. Aaj koi kharcha ya budget check karna hai?"
+            chips = ["Show dashboard", "Add expense", "Meri salary kitni hai"]
+
+        await ctx.conn.execute(
+            "update profiles set preferred_language = %s where id = %s",
+            (normalized, str(ctx.user_id)),
+        )
+        return ToolResult([cards.quick_replies(chips)], summary, name)
 
     raise ToolError(f"unknown read tool: {name}")
 
@@ -494,28 +587,59 @@ async def propose(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
                 "txn_date": when.isoformat(),
             }
 
+        warning = None
+        if args.type == "expense":
+            month = period_bounds(
+                "this_month",
+                week_starts_on=ctx.profile.week_starts_on,
+                month_start_day=ctx.profile.month_start_day,
+                today=today,
+            )
+            totals = await insights.summary(ctx.conn, ctx.user_id, month.start, month.end)
+            new_spent = totals["expense_minor"] + amount
+            salary = ctx.profile.monthly_income_minor
+            spending_budget = getattr(ctx.profile, "spending_budget_minor", None)
+
+            if spending_budget and new_spent > spending_budget:
+                over = new_spent - spending_budget
+                warning = (
+                    f"⚠️ Spending Limit Alert: This {format_inr(amount)} expense brings your monthly spending to "
+                    f"{format_inr(new_spent)}, exceeding your spending budget of {format_inr(spending_budget)} by {format_inr(over)}!"
+                )
+            elif salary and new_spent > salary:
+                over = new_spent - salary
+                warning = (
+                    f"⚠️ Salary Exceeded Alert: This {format_inr(amount)} expense brings your monthly spending to "
+                    f"{format_inr(new_spent)} ho jayega, jo aapki salary {format_inr(salary)} se {format_inr(over)} zyada hai!"
+                )
+            elif not salary:
+                warning = (
+                    "Dhyan dein: Abhi aapne monthly salary ya spending limit set nahi kiya hai. "
+                    "Aap bol sakte hain: “salary 50000, spend 30000”."
+                )
+
         pending_id = await pending_domain.create(
             ctx.conn, ctx.user_id, "create_transaction", preview
         )
-        label = "income" if args.type == "income" else args.type
-        summary = (
-            f"Drafted {format_inr(amount)} as {label}"
-            + (f" under {preview.get('category')}" if preview.get("category") else "")
-            + ". Confirm to save it."
+        label = "income" if args.type == "income" else "kharcha"
+        cat = f" ({preview.get('category')})" if preview.get("category") else ""
+        summary = f"{format_inr(amount)} ka {label}{cat} draft kar diya hai. Save karne ke liye Confirm karein."
+        return ToolResult(
+            [cards.confirmation(pending_id, "create_transaction", preview, warning=warning)],
+            summary,
+            name,
         )
-        return ToolResult([cards.confirmation(pending_id, "create_transaction", preview)], summary, name)
 
     if name == "propose_transaction_delete":
         assert isinstance(args, ProposeDeleteArgs)
         txn = await txn_domain.get_transaction(ctx.conn, ctx.user_id, args.transaction_id)
         if txn is None:
-            return ToolResult([], "I couldn't find that transaction.", name)
+            return ToolResult([], "Woh transaction nahi mila.", name)
         pending_id = await pending_domain.create(
             ctx.conn, ctx.user_id, "delete_transaction", {"transaction_id": txn["id"]}
         )
         summary = (
-            f"Drafted deleting {format_inr(txn['amount_minor'])} "
-            f"from {txn['txn_date']}. Confirm to delete it."
+            f"{txn['txn_date']} ka {format_inr(txn['amount_minor'])} delete karne ke liye draft kar diya hai. Confirm karein."
         )
         return ToolResult(
             [cards.confirmation(pending_id, "delete_transaction", txn)], summary, name
@@ -592,7 +716,7 @@ async def propose(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
                     },
                 )
             ],
-            f"Drafted a {format_inr(payload['amount_minor'])} budget for {category[1]}.",
+            f"{category[1]} ke liye {format_inr(payload['amount_minor'])} ka budget draft kar diya hai.",
             name,
         )
 
@@ -610,7 +734,7 @@ async def propose(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
         pending_id = await pending_domain.create(
             ctx.conn, ctx.user_id, "create_goal", payload
         )
-        summary = f"Drafted a goal: {payload['name']} for {format_inr(target)}."
+        summary = f"Aapka goal draft kar diya: {payload['name']} ({format_inr(target)} ke liye). Confirm karein."
         return ToolResult(
             [cards.confirmation(pending_id, "create_goal", payload)], summary, name
         )
@@ -623,13 +747,13 @@ async def propose(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
             if names:
                 return ToolResult(
                     [cards.quick_replies(names)],
-                    f"I couldn't find a goal called {args.goal!r}. Which one?",
+                    f"{args.goal!r} naam ka goal nahi mila. Kaunsa goal?",
                     name,
                 )
-            return ToolResult([], "You don't have any goals yet.", name)
+            return ToolResult([], "Abhi aapka koi goal nahi bana hai.", name)
         amount = rupees_to_paise(args.amount)
         if amount == 0:
-            raise ToolError("The amount can't be zero.")
+            raise ToolError("Amount zero nahi ho sakta.")
         when = _parse_date(args.date, today)
         payload = {
             "goal_id": goal["id"],
@@ -643,14 +767,14 @@ async def propose(ctx: Ctx, name: str, args: BaseModel) -> ToolResult:
             liquid = await insights.liquid_minor(ctx.conn, ctx.user_id)
             if earmarked + amount > liquid:
                 warning = (
-                    f"This earmarks {format_inr(earmarked + amount)} across goals, "
-                    f"more than your {format_inr(liquid)} in cash, bank and wallet accounts."
+                    f"Isse goals me {format_inr(earmarked + amount)} earmark ho jayega, "
+                    f"jo aapke accounts ke kul balance {format_inr(liquid)} se zyada hai."
                 )
         pending_id = await pending_domain.create(
             ctx.conn, ctx.user_id, "goal_contribution", payload
         )
-        verb = "adding" if amount > 0 else "withdrawing"
-        summary = f"Drafted {verb} {format_inr(abs(amount))} {'to' if amount > 0 else 'from'} {goal['name']}."
+        action_word = "add" if amount > 0 else "withdraw"
+        summary = f"{goal['name']} me {format_inr(abs(amount))} {action_word} karne ka draft ban gaya hai. Confirm karein."
         return ToolResult(
             [
                 cards.confirmation(
@@ -712,8 +836,8 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
                 payee=args.get("payee"),
                 note=args.get("note"),
             )
-            verb = "Saved" if kind == "expense" else "Logged"
-            summary = f"{verb} {format_inr(txn['amount_minor'])} under {category_name}."
+            verb = "Expense" if kind == "expense" else "Income"
+            summary = f"{category_name} me {format_inr(txn['amount_minor'])} ka {verb} save ho gaya hai."
 
         month = _period(ctx, "this_month")
         budgets = await insights.budget_status(ctx.conn, ctx.user_id, month)
@@ -729,7 +853,7 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
             target_date=date.fromisoformat(args["target_date"]) if args.get("target_date") else None,
             weekly_minor=int(args["weekly_minor"]) if args.get("weekly_minor") else None,
         )
-        summary = f"Created {goal['name']}, target {format_inr(goal['target_minor'])}."
+        summary = f"Goal ban gaya: {goal['name']}, target {format_inr(goal['target_minor'])}."
         return ToolResult([cards.goal_progress(goal)], summary, "create_goal")
 
     if action == "goal_contribution":
@@ -745,14 +869,13 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
         result_cards.extend(cards.reward(event) for event in contribution["events"])
         amount = int(args["amount_minor"])
         if goal:
-            verb = "Added" if amount > 0 else "Withdrew"
+            action_verb = "Add" if amount > 0 else "Withdraw"
             summary = (
-                f"{verb} {format_inr(abs(amount))} {'to' if amount > 0 else 'from'} "
-                f"{goal['name']}. Saved {format_inr(goal['saved_minor'])} of "
-                f"{format_inr(goal['target_minor'])}."
+                f"{goal['name']} me {format_inr(abs(amount))} {action_verb} ho gaya. "
+                f"Abhi tak {format_inr(goal['saved_minor'])} / {format_inr(goal['target_minor'])} save ho chuka hai."
             )
         else:
-            summary = "Contribution saved."
+            summary = "Contribution save ho gaya hai."
         return ToolResult(result_cards, summary, "goal_contribution")
 
     if action == "create_budget":
@@ -770,7 +893,7 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
         )
         month = _period(ctx, "this_month")
         data = await insights.budget_status(ctx.conn, ctx.user_id, month)
-        summary = f"Set a {format_inr(int(args['amount_minor']))} budget for {args['category']}."
+        summary = f"{args['category']} ke liye {format_inr(int(args['amount_minor']))} ka budget set ho gaya hai."
         return ToolResult([cards.budget_status(data)], summary, "create_budget")
 
     if action == "delete_transaction":
@@ -778,8 +901,8 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
             ctx.conn, ctx.user_id, int(args["transaction_id"])
         )
         if txn is None:
-            return ToolResult([], "That transaction was already gone.", "delete_transaction")
-        summary = f"Deleted {format_inr(txn['amount_minor'])} from {txn['txn_date']}."
+            return ToolResult([], "Woh transaction pehle hi delete ho chuka tha.", "delete_transaction")
+        summary = f"{txn['txn_date']} ka {format_inr(txn['amount_minor'])} delete kar diya gaya hai."
         return ToolResult([], summary, "delete_transaction")
 
     if action == "edit_transaction":
@@ -787,8 +910,8 @@ async def apply_pending(ctx: Ctx, action: str, args: dict) -> ToolResult:
             ctx.conn, ctx.user_id, int(args["transaction_id"]), args["changes"]
         )
         if txn is None:
-            return ToolResult([], "That transaction was already gone.", "edit_transaction")
-        summary = f"Updated the {format_inr(txn['amount_minor'])} transaction on {txn['txn_date']}."
+            return ToolResult([], "Woh transaction nahi mila.", "edit_transaction")
+        summary = f"{txn['txn_date']} ka {format_inr(txn['amount_minor'])} transaction update ho gaya hai."
         return ToolResult([], summary, "edit_transaction")
 
     raise ToolError(f"unknown pending action: {action}")

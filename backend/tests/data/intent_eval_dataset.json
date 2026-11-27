@@ -1,0 +1,353 @@
+[
+  {
+    "id": 1,
+    "input": "spent 450 on groceries at dmart",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 450.0,
+    "expected_category": "Groceries",
+    "is_write": true
+  },
+  {
+    "id": 2,
+    "input": "sabzi 200",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 200.0,
+    "expected_category": "Groceries",
+    "is_write": true
+  },
+  {
+    "id": 3,
+    "input": "kal 1500 petrol",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 1500.0,
+    "expected_category": "Transport",
+    "is_write": true
+  },
+  {
+    "id": 4,
+    "input": "spent ₹1,250 on clothes",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 1250.0,
+    "expected_category": "Shopping",
+    "is_write": true
+  },
+  {
+    "id": 5,
+    "input": "spent 2.5k on dinner",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 2500.0,
+    "expected_category": "Dining",
+    "is_write": true
+  },
+  {
+    "id": 6,
+    "input": "Aaj 200 ki chai pi",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 200.0,
+    "expected_category": "Dining",
+    "is_write": true
+  },
+  {
+    "id": 7,
+    "input": "Chai pe 200 uda diye",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 200.0,
+    "expected_category": "Dining",
+    "is_write": true
+  },
+  {
+    "id": 8,
+    "input": "200 chai ke liye gaye",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 200.0,
+    "expected_category": "Dining",
+    "is_write": true
+  },
+  {
+    "id": 9,
+    "input": "Kal 500 petrol bharwaya",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 500.0,
+    "expected_category": "Transport",
+    "is_write": true
+  },
+  {
+    "id": 10,
+    "input": "Bhai 300 aur kharch ho gaye",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 300.0,
+    "expected_category": "Other",
+    "is_write": true
+  },
+  {
+    "id": 11,
+    "input": "dhai hazar petrol",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 2500.0,
+    "expected_category": "Transport",
+    "is_write": true
+  },
+  {
+    "id": 12,
+    "input": "dedh sau chai",
+    "expected_intent": "expense",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 150.0,
+    "expected_category": "Dining",
+    "is_write": true
+  },
+  {
+    "id": 13,
+    "input": "Don't record 200 for chai",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 14,
+    "input": "500 petrol add mat karna",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 15,
+    "input": "Don't add ₹500 to my expenses",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 16,
+    "input": "Chai ka 200 mat jodna",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 17,
+    "input": "200 record mat karo",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 18,
+    "input": "yeh 500 ka kharcha cancel kar do",
+    "expected_intent": "negation",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 19,
+    "input": "Kal 500 petrol bharwaya tha kya?",
+    "expected_intent": "question_history",
+    "expected_tool": "list_transactions",
+    "is_write": false
+  },
+  {
+    "id": 20,
+    "input": "Why did I spend ₹500?",
+    "expected_intent": "question_history",
+    "expected_tool": "list_transactions",
+    "is_write": false
+  },
+  {
+    "id": 21,
+    "input": "Did I spend 500 on chai?",
+    "expected_intent": "question_history",
+    "expected_tool": "list_transactions",
+    "is_write": false
+  },
+  {
+    "id": 22,
+    "input": "where did my money go?",
+    "expected_intent": "spending_breakdown",
+    "expected_tool": "get_spending_by_category",
+    "is_write": false
+  },
+  {
+    "id": 23,
+    "input": "how much did I spend this month?",
+    "expected_intent": "spending_breakdown",
+    "expected_tool": "get_spending_by_category",
+    "is_write": false
+  },
+  {
+    "id": 24,
+    "input": "I might spend ₹500 tomorrow",
+    "expected_intent": "hypothetical",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 25,
+    "input": "Soch raha hoon 500 ka petrol bharwa loon",
+    "expected_intent": "hypothetical",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 26,
+    "input": "Kal shayad 2000 shopping pe kharch karunga",
+    "expected_intent": "hypothetical",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 27,
+    "input": "I think I spent around 200 on chai",
+    "expected_intent": "ambiguous_hedged",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 28,
+    "input": "salary aaya 50000",
+    "expected_intent": "income",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 50000.0,
+    "expected_category": "Salary",
+    "is_write": true
+  },
+  {
+    "id": 29,
+    "input": "freelance income received 25000",
+    "expected_intent": "income",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 25000.0,
+    "is_write": true
+  },
+  {
+    "id": 30,
+    "input": "transfer 5000 from bank to cash",
+    "expected_intent": "transfer",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 5000.0,
+    "is_write": true
+  },
+  {
+    "id": 31,
+    "input": "transfer 1000 bank se cash mein",
+    "expected_intent": "transfer",
+    "expected_tool": "propose_transaction",
+    "expected_amount": 1000.0,
+    "is_write": true
+  },
+  {
+    "id": 32,
+    "input": "save 30000 for Goa trip",
+    "expected_intent": "goal_create",
+    "expected_tool": "propose_goal",
+    "expected_amount": 30000.0,
+    "is_write": true
+  },
+  {
+    "id": 33,
+    "input": "add 2000 into goa trip",
+    "expected_intent": "goal_contribution",
+    "expected_tool": "propose_goal_contribution",
+    "expected_amount": 2000.0,
+    "is_write": true
+  },
+  {
+    "id": 34,
+    "input": "withdraw 500 from goa trip",
+    "expected_intent": "goal_contribution",
+    "expected_tool": "propose_goal_contribution",
+    "expected_amount": -500.0,
+    "is_write": true
+  },
+  {
+    "id": 35,
+    "input": "salary 50000, spend 30000",
+    "expected_intent": "salary_budget_setup",
+    "expected_tool": "set_salary_budget",
+    "expected_amount": 50000.0,
+    "is_write": true
+  },
+  {
+    "id": 36,
+    "input": "spending limit 20000 kar do",
+    "expected_intent": "salary_budget_setup",
+    "expected_tool": "set_salary_budget",
+    "expected_amount": 20000.0,
+    "is_write": true
+  },
+  {
+    "id": 37,
+    "input": "my salary is 50000",
+    "expected_intent": "salary_budget_setup",
+    "expected_tool": "set_salary_budget",
+    "expected_amount": 50000.0,
+    "is_write": true
+  },
+  {
+    "id": 38,
+    "input": "Show dashboard",
+    "expected_intent": "dashboard",
+    "expected_tool": "get_dashboard",
+    "is_write": false
+  },
+  {
+    "id": 39,
+    "input": "my goals",
+    "expected_intent": "goals",
+    "expected_tool": "get_goals",
+    "is_write": false
+  },
+  {
+    "id": 40,
+    "input": "account balances",
+    "expected_intent": "balances",
+    "expected_tool": "get_account_balances",
+    "is_write": false
+  },
+  {
+    "id": 41,
+    "input": "hello munim ji kaisa ho aap",
+    "expected_intent": "greeting",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 42,
+    "input": "ar munim jii chai peoge",
+    "expected_intent": "tea_greeting",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 43,
+    "input": "Meri salary kitni hai",
+    "expected_intent": "salary_query",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 44,
+    "input": "Koi spending limit hai",
+    "expected_intent": "budget_query",
+    "expected_tool": null,
+    "is_write": false
+  },
+  {
+    "id": 45,
+    "input": "Main kitna aur karcha kar sakta hun",
+    "expected_intent": "remaining_budget_query",
+    "expected_tool": null,
+    "is_write": false
+  }
+]
+

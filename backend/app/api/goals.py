@@ -135,5 +135,5 @@ async def contribute(goal_id: int, body: ContributionIn, request: Request):
         "points": result["points"],
         "earmarked_minor": earmarked,
         "liquid_minor": liquid,
-        "earmarked_warning": earmarked > liquid,
+        "earmarked_warning": insights.earmark_warning(earmarked, liquid),
     }

@@ -1,44 +1,43 @@
 import React from 'react';
 import { formatRupees } from '../../utils/format';
-import { PieChart } from 'lucide-react';
 
 export default function SpendingCard({ data }) {
-  const { period, total_minor, items = [] } = data;
+  const { period, total_minor = 0, items = [] } = data;
+  const maxSpent = items.reduce((max, it) => Math.max(max, it.spent_minor || 0), 1);
 
   return (
-    <div className="glass-card p-4 animate-fade-in space-y-3 border-slate-700/60 max-w-lg w-full">
-      <div className="flex items-center justify-between pb-2 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <PieChart size={15} className="text-cyan-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Spending by Category
-          </span>
-        </div>
-        <span className="text-xs font-bold text-white">
-          {formatRupees(total_minor || 0)}
+    <section
+      aria-label="Spending by category"
+      className="bg-white border border-[#E7E1D6] rounded-[20px] p-4 flex flex-col gap-3 shadow-sm animate-fade-in text-[#1D2A24]"
+    >
+      <div className="flex items-center justify-between pb-2 border-b border-[#EFEAE0]">
+        <span className="text-[14px] font-bold text-[#1D2A24]">
+          Spending Breakdown
+        </span>
+        <span className="text-[14px] font-bold text-[#1F6F54]">
+          {formatRupees(total_minor)}
         </span>
       </div>
 
-      <div className="space-y-2.5">
-        {items.map((item, idx) => (
-          <div key={idx} className="space-y-1">
-            <div className="flex justify-between text-xs">
-              <span className="text-slate-300 font-medium">{item.category}</span>
-              <div className="flex items-center gap-2">
-                <span className="text-white font-semibold">{formatRupees(item.spent_minor)}</span>
-                <span className="text-slate-500 text-[11px]">({item.share_pct}%)</span>
+      <div className="flex flex-col gap-2">
+        {items.map((item, idx) => {
+          const pct = Math.min(100, Math.round(((item.spent_minor || 0) / maxSpent) * 100));
+          return (
+            <div key={idx} className="flex items-center gap-2.5 text-[13px]">
+              <div className="w-20 truncate text-[#1D2A24] font-medium">{item.category}</div>
+              <div className="flex-1 h-2 rounded-full bg-[#EFEAE0] overflow-hidden">
+                <div
+                  className="h-full bg-[#1F6F54] rounded-full"
+                  style={{ width: `${Math.max(4, pct)}%` }}
+                />
+              </div>
+              <div className="w-16 text-right font-semibold text-[#1D2A24]">
+                {formatRupees(item.spent_minor || 0)}
               </div>
             </div>
-            <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-cyan-400 rounded-full"
-                style={{ width: `${Math.min(item.share_pct || 0, 100)}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-    </div>
+    </section>
   );
 }
-

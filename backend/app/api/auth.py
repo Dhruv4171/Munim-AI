@@ -3,12 +3,14 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from ..config import settings
 from ..db import check_user_exists, get_dev_users, resolve_identity, user_tx
 from ..domain.categories import ensure_seed
 from ..domain.models import load_profile
+from ..limiter import limiter
 from ..security import (
     AuthError,
     create_session_token,
@@ -64,7 +66,8 @@ async def _session_for(
 
 
 @router.post("/signup")
-async def signup(body: SignUpRequest, response: Response):
+@limiter.limit("10/minute")
+async def signup(request: Request, body: SignUpRequest, response: Response):
     email = body.email.strip().lower()
     name = body.name.strip()
     if not _EMAIL.match(email):
@@ -79,13 +82,14 @@ async def signup(body: SignUpRequest, response: Response):
 
 
 @router.post("/login")
-async def login(body: LoginRequest, response: Response):
+@limiter.limit("10/minute")
+async def login(request: Request, body: LoginRequest, response: Response):
     email = body.email.strip().lower()
     if not _EMAIL.match(email):
         raise bad_request("Enter a valid email address.")
 
     if not await check_user_exists(email):
-        raise not_found("No account found with this email. Please create an account first.")
+        raise unauthorized("Invalid credentials.")
 
     return await _session_for(response, "dev", email, email, None)
 
@@ -138,8 +142,16 @@ async def delete_session(response: Response):
 
 
 @router.get("/session")
-async def read_session(request: Request):
+async def read_session(request: Request, response: Response):
     user_id = await current_user_id(request)
-    async with user_tx(user_id) as conn:
-        profile = await load_profile(conn, user_id)
-    return profile_json(profile)
+    try:
+        async with user_tx(user_id) as conn:
+            profile = await load_profile(conn, user_id)
+        return profile_json(profile)
+    except LookupError:
+        err_resp = JSONResponse(
+            status_code=401,
+            content={"error": {"code": "unauthorized", "message": "Session invalid or user profile not found."}},
+        )
+        err_resp.delete_cookie(settings.cookie_name, path="/")
+        return err_resp

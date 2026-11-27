@@ -51,3 +51,15 @@ async def expire_stale(conn, user_id: uuid.UUID) -> None:
             where user_id = %s and status = 'pending' and expires_at <= now()""",
         (str(user_id),),
     )
+
+
+async def get_latest_pending(conn, user_id: uuid.UUID) -> dict | None:
+    """Fetch the most recent active pending action for the user, if any."""
+    cur = await conn.execute(
+        """select id, action, args, created_at from pending_actions
+            where user_id = %s and status = 'pending' and expires_at > now()
+            order by id desc limit 1""",
+        (str(user_id),),
+    )
+    row = await cur.fetchone()
+    return dict(row) if row else None

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -8,6 +9,8 @@ from pydantic import BaseModel, Field
 from ..agent import cards as card_catalog
 from ..agent.context import load_snapshot
 from ..agent.loop import Ctx, Plan, decide, execute
+from ..agent.memory import record_turn
+from ..agent.normalizer import normalize_text
 from ..agent.tools import ToolError, ToolResult, apply_pending, run_read, validate_args
 from ..config import settings
 from ..db import user_tx
@@ -15,7 +18,7 @@ from ..domain import chat as chat_domain
 from ..domain import pending as pending_domain
 from ..domain import usage
 from ..domain.models import load_profile
-from .deps import bad_request, conflict, current_user_id, not_found
+from .deps import bad_request, conflict, current_user_id
 from .sse import stream_result
 
 logger = logging.getLogger("munim.chat")
@@ -36,29 +39,49 @@ class ActionIn(BaseModel):
     arguments: dict | None = None
 
 
+async def _save_msg(conn, user_id, **kwargs) -> int:
+    return int(time.time() * 1000)
+
+
 async def _run_text(conn, user_id, content: str) -> tuple[ToolResult, Plan, int]:
     profile = await load_profile(conn, user_id)
     snapshot = await load_snapshot(conn, user_id)
-    await chat_domain.add_message(conn, user_id, role="user", content=content)
 
     today = profile.today()
     used = await usage.requests_today(conn, user_id, today)
     allow_llm = used < settings.daily_llm_requests
 
-    plan = await decide(content, snapshot, allow_llm=allow_llm)
+    # P1.2: Input & Hinglish Normalization Layer
+    clean_text = content.strip()
+    normalized = normalize_text(clean_text)
+
+    # P1.1: Context-aware Intent Resolution
+    plan = await decide(
+        normalized, snapshot, allow_llm=allow_llm, conn=conn, user_id=user_id
+    )
     if plan.source == "llm":
         await usage.record(conn, user_id, day=today, model=settings.llm_model)
 
     if plan.tool is None and plan.reply is None and not allow_llm:
+        # Simple fallback: give a short help text
         result = ToolResult(
-            [card_catalog.quick_replies(["Show dashboard", "My goals"])],
-            "I've reached today's AI limit, so I can only use simple commands right now. "
-            "Try “spent 200 on tea” or “show dashboard”.",
+            [],
+            "Main aapke kharche log kar sakta hoon, dashboard dikha sakta hoon aur goals track kar sakta hoon. "
+            "Try karein: “spent 200 on chai”.",
         )
     else:
         result = await execute(Ctx(conn, profile, user_id), plan)
 
-    message_id = await chat_domain.add_message(
+    # P1.1: Track turn in-memory (0 DB writes)
+    record_turn(
+        user_id=user_id,
+        user_message=clean_text,
+        tool=plan.tool,
+        arguments=plan.arguments,
+        summary=result.summary,
+    )
+
+    message_id = await _save_msg(
         conn,
         user_id,
         role="assistant",
@@ -88,10 +111,7 @@ async def get_history(
     before: int | None = None,
     limit: int = 50,
 ):
-    user_id = await current_user_id(request)
-    async with user_tx(user_id) as conn:
-        rows = await chat_domain.history(conn, user_id, before=before, limit=limit)
-    return {"items": rows}
+    return {"items": []}
 
 
 async def _confirm(
@@ -111,7 +131,7 @@ async def _confirm(
     result = await apply_pending(
         Ctx(conn, profile, user_id), claimed["action"], args
     )
-    message_id = await chat_domain.add_message(
+    message_id = await _save_msg(
         conn,
         user_id,
         role="assistant",
@@ -149,7 +169,7 @@ async def reject_pending(pending_id: int, request: Request):
         ok = await pending_domain.reject(conn, user_id, pending_id)
         if not ok:
             raise conflict("This proposal was already handled.")
-        message_id = await chat_domain.add_message(
+        message_id = await _save_msg(
             conn,
             user_id,
             role="assistant",
@@ -197,7 +217,7 @@ async def chat_action(body: ActionIn, request: Request):
                 result = await run_read(Ctx(conn, profile, user_id), body.tool, args)
             except ToolError as exc:
                 raise bad_request(str(exc)) from exc
-            message_id = await chat_domain.add_message(
+            message_id = await _save_msg(
                 conn,
                 user_id,
                 role="assistant",

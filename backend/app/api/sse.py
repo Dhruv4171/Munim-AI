@@ -17,6 +17,7 @@ def profile_json(profile) -> dict:
         "week_starts_on": profile.week_starts_on,
         "month_start_day": profile.month_start_day,
         "monthly_income_minor": profile.monthly_income_minor,
+        "spending_budget_minor": getattr(profile, "spending_budget_minor", None),
         "onboarding_step": profile.onboarding_step,
         "points_total": profile.points_total,
     }

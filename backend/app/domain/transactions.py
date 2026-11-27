@@ -117,6 +117,18 @@ async def get_transaction(conn, user_id: uuid.UUID, txn_id: int) -> dict | None:
     return _row(row) if row else None
 
 
+async def get_latest_transaction(conn, user_id: uuid.UUID) -> dict | None:
+    """Fetch the most recent committed transaction for the user, if any."""
+    cur = await conn.execute(
+        f"""{_BASE}
+            where t.user_id = %s and t.deleted_at is null
+            order by t.id desc limit 1""",
+        (str(user_id),),
+    )
+    row = await cur.fetchone()
+    return _row(row) if row else None
+
+
 async def list_transactions(
     conn,
     user_id: uuid.UUID,

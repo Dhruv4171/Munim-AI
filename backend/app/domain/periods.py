@@ -27,7 +27,7 @@ class Period:
     def days(self) -> int:
         return (self.end - self.start).days
 
-    def previous(self) -> "Period":
+    def previous(self) -> Period:
         return Period(
             key="previous",
             start=self.start - timedelta(days=self.days),

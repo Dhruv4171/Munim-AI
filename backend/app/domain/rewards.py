@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
 
 POINTS_PER_100_RUPEES = 10_000  # 100 rupees in paise
 DAILY_CONTRIBUTION_CAP_MINOR = 5_000_000  # 50,000 rupees

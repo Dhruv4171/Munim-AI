@@ -9,8 +9,11 @@ export default function QuickReplies({ data, onAction }) {
       {chips.map((chip, idx) => (
         <button
           key={idx}
-          onClick={() => onAction('quick_reply', { text: chip.text || chip.label })}
-          className="chip hover:scale-105 active:scale-95"
+          type="button"
+          onClick={() =>
+            onAction('send_text', { text: chip.text || chip.label })
+          }
+          className="h-10 px-4 rounded-full border border-[#CFC7B6] bg-white hover:bg-[#E3F1EA] hover:border-[#1F6F54] hover:text-[#14573F] text-[#1D2A24] text-[13px] font-medium whitespace-nowrap transition-all shadow-xs active:scale-95 cursor-pointer"
         >
           {chip.label}
         </button>
@@ -18,4 +21,3 @@ export default function QuickReplies({ data, onAction }) {
     </div>
   );
 }
-

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -16,8 +16,8 @@ async def open_pool() -> None:
     global _pool
     _pool = AsyncConnectionPool(
         settings.database_url,
-        min_size=1,
-        max_size=10,
+        min_size=settings.db_pool_min,
+        max_size=settings.db_pool_max,
         kwargs={"row_factory": dict_row},
         open=False,
     )

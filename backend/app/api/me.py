@@ -22,6 +22,7 @@ class ProfilePatch(BaseModel):
     week_starts_on: int | None = Field(default=None, ge=0, le=6)
     month_start_day: int | None = Field(default=None, ge=1, le=28)
     monthly_income_minor: int | None = Field(default=None, ge=0)
+    spending_budget_minor: int | None = Field(default=None, ge=0)
 
 
 class ConsentIn(BaseModel):
@@ -60,6 +61,7 @@ async def patch_me(body: ProfilePatch, request: Request):
         "week_starts_on",
         "month_start_day",
         "monthly_income_minor",
+        "spending_budget_minor",
     }
     sets = [f"{key} = %s" for key in changes if key in allowed]
     values = [changes[key] for key in changes if key in allowed]

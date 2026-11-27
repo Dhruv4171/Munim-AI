@@ -245,6 +245,17 @@ async def liquid_minor(conn, user_id: uuid.UUID) -> int:
     return int(row["total"])
 
 
+def earmark_warning(earmarked: int, liquid: int) -> bool:
+    """True only when goals actually hold more than the liquid accounts.
+
+    With nothing earmarked the comparison is meaningless: a brand new user
+    whose only account is negative (expense logged, no income yet) has
+    0 > -45000, which is true but says nothing about goals. Requiring a
+    non-zero earmark keeps the warning tied to a real over-commitment.
+    """
+    return earmarked > 0 and earmarked > liquid
+
+
 async def dashboard(
     conn,
     profile: Profile,
@@ -290,8 +301,20 @@ async def dashboard(
     budgets = await budget_status(conn, profile.id, month)
     goals = await goal_rows(conn, profile.id, today)
     categories = await by_category(conn, profile.id, period, "expense", 5)
+    income_categories = await by_category(conn, profile.id, period, "income", 5)
     earmarked = sum(int(g["saved_minor"]) for g in goals if g["status"] == "active")
     liquid = await liquid_minor(conn, profile.id)
+
+    effective_income = totals["income_minor"] if totals["income_minor"] > 0 else (profile.monthly_income_minor or 0)
+    if totals["income_minor"] > 0:
+        saved_month = totals["saved_minor"]
+        month_basis = "logged_income"
+    elif profile.monthly_income_minor:
+        saved_month = max(0, profile.monthly_income_minor - totals["expense_minor"])
+        month_basis = "declared_salary"
+    else:
+        saved_month = totals["saved_minor"]
+        month_basis = "no_income"
 
     return {
         "period": {
@@ -302,16 +325,26 @@ async def dashboard(
         },
         "kpis": {
             "income_minor": totals["income_minor"],
+            "salary_minor": profile.monthly_income_minor,
+            "effective_income_minor": effective_income,
             "expense_minor": totals["expense_minor"],
-            "saved_minor": totals["saved_minor"],
+            "spending_budget_minor": getattr(profile, "spending_budget_minor", None),
+            "saved_minor": saved_month,
+            "saved_month_minor": saved_month,
+            "saved_month_basis": month_basis,
             "saved_week_minor": saved_week,
             "saved_week_basis": week_basis,
-            "budget_total_minor": budgets["budget_total_minor"],
-            "budget_left_minor": budgets["left_minor"],
+            "budget_total_minor": profile.spending_budget_minor if getattr(profile, "spending_budget_minor", None) is not None else budgets["budget_total_minor"],
+            "budget_left_minor": (
+                max(0, profile.spending_budget_minor - totals["expense_minor"])
+                if getattr(profile, "spending_budget_minor", None) is not None
+                else budgets["left_minor"]
+            ),
             "earmarked_minor": earmarked,
-            "earmarked_warning": earmarked > liquid,
+            "earmarked_warning": earmark_warning(earmarked, liquid),
         },
         "by_category": categories["items"],
+        "income_by_category": income_categories["items"],
         "goals": goals,
         "generated_at": datetime.now(ZoneInfo(profile.timezone)).isoformat(timespec="seconds"),
     }
@@ -403,10 +436,158 @@ async def rewards_summary(conn, user_id: uuid.UUID, points_total: int) -> dict:
 def summary_line_for_dashboard(data: dict) -> str:
     kpis = data["kpis"]
     label = data["period"].get("label") or "this period"
-    text = (
-        f"You saved {format_inr(kpis['saved_minor'])} in {label} "
-        f"and spent {format_inr(kpis['expense_minor'])}."
-    )
-    if kpis["earmarked_warning"]:
+    spent = kpis["expense_minor"]
+    income = kpis.get("income_minor", 0)
+    salary = kpis.get("salary_minor")
+
+    if income > 0:
+        saved = income - spent
+        text = f"You earned {format_inr(income)}, spent {format_inr(spent)}, and saved {format_inr(max(0, saved))} in {label}."
+    elif salary:
+        left = salary - spent
+        text = f"Your monthly salary is {format_inr(salary)}. You spent {format_inr(spent)} in {label} ({format_inr(max(0, left))} remaining)."
+    else:
+        text = f"You spent {format_inr(spent)} in {label}."
+
+    if kpis.get("earmarked_warning"):
         text += " Heads up: your goals earmark more than your liquid balances."
     return text
+
+
+async def calendar_month(
+    conn,
+    profile: Profile,
+    year: int,
+    month: int,
+) -> dict:
+    start_date = date(year, month, 1)
+    if month == 12:
+        end_date = date(year + 1, 1, 1)
+    else:
+        end_date = date(year, month + 1, 1)
+
+    today = profile.today()
+
+    cur_tx = await conn.execute(
+        """select t.id, t.type, t.amount_minor, t.txn_date, t.category_id,
+                  c.name as category_name, t.payee, t.note, t.created_at
+             from transactions t
+             left join categories c on c.id = t.category_id and c.user_id = t.user_id
+            where t.user_id = %s and t.deleted_at is null
+              and t.txn_date >= %s and t.txn_date < %s
+            order by t.created_at asc""",
+        (str(profile.id), start_date, end_date),
+    )
+    tx_rows = await cur_tx.fetchall()
+
+    cur_gc = await conn.execute(
+        """select gc.id, gc.goal_id, g.name as goal_name, gc.amount_minor,
+                  gc.contributed_on, gc.note, gc.created_at
+             from goal_contributions gc
+             join goals g on g.id = gc.goal_id and g.user_id = gc.user_id
+            where gc.user_id = %s
+              and gc.contributed_on >= %s and gc.contributed_on < %s
+            order by gc.created_at asc""",
+        (str(profile.id), start_date, end_date),
+    )
+    gc_rows = await cur_gc.fetchall()
+
+    days_data: dict[str, dict] = {}
+    total_spent_minor = 0
+    total_income_minor = 0
+    total_goals_minor = 0
+
+    cur_d = start_date
+    while cur_d < end_date:
+        d_str = cur_d.isoformat()
+        days_data[d_str] = {
+            "date": d_str,
+            "day": cur_d.day,
+            "day_of_week": cur_d.weekday(),  # 0=Monday, 6=Sunday
+            "spent_minor": 0,
+            "income_minor": 0,
+            "saved_minor": 0,
+            "goals_minor": 0,
+            "items": [],
+        }
+        cur_d += timedelta(days=1)
+
+    for row in tx_rows:
+        d_str = row["txn_date"].isoformat()
+        amt = int(row["amount_minor"])
+        ttype = row["type"]
+        if d_str in days_data:
+            day_entry = days_data[d_str]
+            if ttype == "expense":
+                day_entry["spent_minor"] += amt
+                total_spent_minor += amt
+            elif ttype == "income":
+                day_entry["income_minor"] += amt
+                total_income_minor += amt
+
+            day_entry["items"].append(
+                {
+                    "kind": "transaction",
+                    "id": str(row["id"]),
+                    "type": ttype,
+                    "amount_minor": amt,
+                    "category": row["category_name"] or "General",
+                    "payee": row["payee"],
+                    "note": row["note"],
+                    "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                }
+            )
+
+    for row in gc_rows:
+        d_str = row["contributed_on"].isoformat()
+        amt = int(row["amount_minor"])
+        total_goals_minor += amt
+        if d_str in days_data:
+            day_entry = days_data[d_str]
+            day_entry["goals_minor"] += amt
+            day_entry["items"].append(
+                {
+                    "kind": "goal_contribution",
+                    "id": str(row["id"]),
+                    "goal_id": str(row["goal_id"]),
+                    "goal_name": row["goal_name"],
+                    "amount_minor": amt,
+                    "note": row["note"],
+                    "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+                }
+            )
+
+    for d_str, d_val in days_data.items():
+        d_val["saved_minor"] = d_val["income_minor"] - d_val["spent_minor"]
+
+    total_saved_minor = total_income_minor - total_spent_minor
+    salary_minor = profile.monthly_income_minor or 0
+    spending_budget_minor = getattr(profile, "spending_budget_minor", None)
+    budget_left_minor = None
+    if spending_budget_minor is not None:
+        budget_left_minor = max(0, spending_budget_minor - total_spent_minor)
+
+    effective_income_minor = total_income_minor if total_income_minor > 0 else salary_minor
+    effective_saved_minor = (
+        max(0, effective_income_minor - total_spent_minor)
+        if effective_income_minor > 0
+        else total_saved_minor
+    )
+
+    return {
+        "year": year,
+        "month": month,
+        "month_name": start_date.strftime("%B %Y"),
+        "today": today.isoformat(),
+        "summary": {
+            "spent_minor": total_spent_minor,
+            "income_minor": total_income_minor,
+            "salary_minor": salary_minor,
+            "effective_income_minor": effective_income_minor,
+            "saved_minor": effective_saved_minor,
+            "goals_saved_minor": total_goals_minor,
+            "spending_budget_minor": spending_budget_minor,
+            "budget_left_minor": budget_left_minor,
+        },
+        "days": days_data,
+    }

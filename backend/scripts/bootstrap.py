@@ -27,6 +27,7 @@ MIGRATIONS = ROOT / "migrations"
 
 import time
 
+
 def split_dbname(url: str) -> tuple[str, str]:
     parts = conninfo_to_dict(url)
     dbname = parts.get("dbname") or "postgres"
@@ -40,7 +41,7 @@ def wait_for_postgres(base_url: str, max_retries: int = 30) -> None:
             with psycopg.connect(base_url, autocommit=True, connect_timeout=3) as conn:
                 conn.execute("select 1")
                 return
-        except psycopg.OperationalError as exc:
+        except psycopg.OperationalError:
             if attempt == max_retries:
                 raise
             print(f"Waiting for postgres (attempt {attempt}/{max_retries})...")

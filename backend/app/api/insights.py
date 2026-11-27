@@ -71,3 +71,27 @@ async def budgets(request: Request, period: str = "this_month"):
             today=profile.today(),
         )
         return await insights.budget_status(conn, user_id, bounds)
+
+
+@router.get("/calendar")
+async def calendar(
+    request: Request,
+    month: str | None = None,
+):
+    user_id = await current_user_id(request)
+    async with user_tx(user_id) as conn:
+        profile = await load_profile(conn, user_id)
+        today = profile.today()
+        year = today.year
+        m = today.month
+
+        if month:
+            # Format expected: YYYY-MM
+            try:
+                parts = month.split("-")
+                year = int(parts[0])
+                m = int(parts[1])
+            except Exception:
+                pass
+
+        return await insights.calendar_month(conn, profile, year, m)

@@ -1,43 +1,36 @@
 import React from 'react';
 import { formatRupees } from '../../utils/format';
-import { PiggyBank, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 export default function SavingsCard({ data }) {
-  const { period, saved_minor, previous_saved_minor, change_pct, basis } = data;
+  const { period, saved_minor = 0, previous_saved_minor, change_pct } = data;
   const isPositive = (change_pct || 0) >= 0;
 
   return (
-    <div className="glass-card p-4 animate-fade-in space-y-3 border-slate-700/60 max-w-lg w-full">
-      <div className="flex items-center justify-between pb-2 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <PiggyBank size={16} className="text-emerald-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Savings Summary
-          </span>
-        </div>
-        <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 capitalize">
-          {period?.key ? period.key.replace('_', ' ') : 'Period'}
+    <section
+      aria-label="Savings summary"
+      className="bg-[#E3F1EA] border border-[#1F6F54]/30 rounded-[20px] p-4 flex flex-col gap-2 shadow-sm animate-fade-in text-[#14573F]"
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-semibold text-[#3F5249]">Savings Summary</span>
+        <span className="text-[11px] font-semibold bg-white/70 px-2 py-0.5 rounded-full text-[#14573F] capitalize">
+          {period?.key ? period.key.replace('_', ' ') : 'This month'}
         </span>
       </div>
 
       <div className="flex items-baseline justify-between">
-        <div className="text-2xl font-bold text-emerald-400">
-          {formatRupees(saved_minor || 0)}
+        <div className="text-[28px] font-bold text-[#14573F]">
+          {formatRupees(saved_minor)}
         </div>
         {change_pct != null && (
-          <div className={`flex items-center text-xs font-semibold ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
-            {isPositive ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-            <span>{Math.abs(change_pct)}% vs prev</span>
+          <div className="text-xs font-semibold text-[#14573F]">
+            {isPositive ? '↑' : '↓'} {Math.abs(change_pct)}% vs prev
           </div>
         )}
       </div>
 
-      {basis && (
-        <div className="text-[11px] text-slate-500 italic">
-          Calculated basis: {basis.replace(/_/g, ' ')}
-        </div>
-      )}
-    </div>
+      <div className="text-[12px] text-[#3F5249]">
+        Great pace! Consistent savings help you reach goals earlier.
+      </div>
+    </section>
   );
 }
-

@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.db import close_pool, open_pool
 from app.main import app
-from app.db import open_pool, close_pool
 
 
 @pytest.fixture(autouse=True)

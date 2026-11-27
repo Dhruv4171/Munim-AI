@@ -38,16 +38,19 @@ services:
       MUNIM_APP_PASSWORD: munim_dev_password
       MUNIM_SESSION_SECRET: dev-only-change-me-32-chars-minimum
       MUNIM_COOKIE_SECURE: "false"
-      MUNIM_ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000"
+      MUNIM_ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
       MUNIM_LLM_PROVIDER: ollama
       MUNIM_LLM_BASE_URL: http://ollama:11434
       MUNIM_LLM_MODEL: qwen2.5:1.5b-instruct
-      MUNIM_LLM_TIMEOUT_S: "60"
+      MUNIM_LLM_TIMEOUT_S: "120"
+      MUNIM_RECORD_CHATS: "false"
       MUNIM_ENV: dev
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
+    volumes:
+      - ./backend:/app
     depends_on:
       db:
         condition: service_healthy

@@ -27,6 +27,7 @@ CREATE TABLE profiles (
   week_starts_on       smallint NOT NULL DEFAULT 1 CHECK (week_starts_on BETWEEN 0 AND 6),
   month_start_day      smallint NOT NULL DEFAULT 1 CHECK (month_start_day BETWEEN 1 AND 28),
   monthly_income_minor bigint CHECK (monthly_income_minor >= 0),
+  spending_budget_minor bigint CHECK (spending_budget_minor >= 0),
   onboarding_step      text NOT NULL DEFAULT 'consent',
   onboarding_done_at   timestamptz,
   points_total         bigint NOT NULL DEFAULT 0,

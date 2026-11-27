@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="100%" height="100%">
+  <defs>
+    <linearGradient id="mBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1F6F54"/>
+      <stop offset="100%" stop-color="#14573F"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F9E29D"/>
+      <stop offset="100%" stop-color="#E2B755"/>
+    </linearGradient>
+    <linearGradient id="turbanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D97706"/>
+      <stop offset="50%" stop-color="#B45309"/>
+      <stop offset="100%" stop-color="#92400E"/>
+    </linearGradient>
+    <linearGradient id="faceGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDDCB5"/>
+      <stop offset="100%" stop-color="#F7C492"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.15"/>
+    </filter>
+  </defs>
+
+  <!-- Background Circle -->
+  <circle cx="60" cy="60" r="60" fill="url(#mBg)"/>
+
+  <!-- Subtle inner glow ring -->
+  <circle cx="60" cy="60" r="56" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+
+  <!-- Character -->
+  <g transform="translate(0, 4)">
+    <!-- Shoulders / Kurta -->
+    <path d="M22 108 C24 88, 38 78, 60 78 C82 78, 96 88, 98 108 Z" fill="#F8FAFC"/>
+    <!-- Collar & Nehru Jacket -->
+    <path d="M30 108 C32 91, 42 84, 52 83 L52 108 Z" fill="#14573F"/>
+    <path d="M90 108 C88 91, 78 84, 68 83 L68 108 Z" fill="#14573F"/>
+    <polygon points="56,83 64,83 62,94 58,94" fill="url(#gold)"/>
+
+    <!-- Neck -->
+    <rect x="52" y="66" width="16" height="15" rx="3" fill="#F7C492"/>
+
+    <!-- Ears -->
+    <circle cx="36" cy="56" r="6" fill="#F7C492"/>
+    <circle cx="84" cy="56" r="6" fill="#F7C492"/>
+
+    <!-- Face -->
+    <ellipse cx="60" cy="56" rx="24" ry="26" fill="url(#faceGrad)"/>
+
+    <!-- Eyes -->
+    <ellipse cx="49" cy="53" rx="3" ry="3.5" fill="#1E293B"/>
+    <circle cx="50" cy="52" r="1" fill="#FFFFFF"/>
+    <ellipse cx="71" cy="53" rx="3" ry="3.5" fill="#1E293B"/>
+    <circle cx="72" cy="52" r="1" fill="#FFFFFF"/>
+
+    <!-- Eyebrows -->
+    <path d="M44 47 Q50 44 55 47" fill="none" stroke="#451A03" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M65 47 Q70 44 76 47" fill="none" stroke="#451A03" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Classic Munim Spectacles (Round Wire Frames) -->
+    <circle cx="49" cy="53" r="8" fill="rgba(255,255,255,0.4)" stroke="url(#gold)" stroke-width="2"/>
+    <circle cx="71" cy="53" r="8" fill="rgba(255,255,255,0.4)" stroke="url(#gold)" stroke-width="2"/>
+    <path d="M57 52 Q60 49 63 52" fill="none" stroke="url(#gold)" stroke-width="2"/>
+    <path d="M41 52 L36 50" fill="none" stroke="url(#gold)" stroke-width="1.5"/>
+    <path d="M79 52 L84 50" fill="none" stroke="url(#gold)" stroke-width="1.5"/>
+
+    <!-- Nose -->
+    <path d="M60 52 L58 60 L62 60" fill="none" stroke="#E0A36D" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Friendly Moustache -->
+    <path d="M45 66 C52 64, 57 68, 60 67 C63 68, 68 64, 75 66 C79 67, 76 71, 71 70 C66 69, 62 70, 60 70 C58 70, 54 69, 49 70 C44 71, 41 67, 45 66 Z" fill="#451A03"/>
+
+    <!-- Warm Smile -->
+    <path d="M55 72 Q60 76 65 72" fill="none" stroke="#BE123C" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Traditional Pagri / Turban -->
+    <path d="M36 40 C34 26, 48 18, 60 18 C72 18, 86 26, 84 40 C78 36, 42 36, 36 40 Z" fill="url(#turbanGrad)"/>
+    <path d="M35 34 C44 26, 76 26, 85 34 C82 24, 72 16, 60 16 C48 16, 38 24, 35 34 Z" fill="#B45309"/>
+    <path d="M42 37 C54 30, 68 30, 78 37 C74 32, 66 28, 60 28 C54 28, 46 32, 42 37 Z" fill="#F59E0B"/>
+    <!-- Turban Kalgi/Jewel -->
+    <polygon points="60,18 63,24 60,28 57,24" fill="url(#gold)"/>
+    <circle cx="60" cy="23" r="1.5" fill="#BE123C"/>
+  </g>
+</svg>
+

@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field
 from ..db import user_tx
 from ..domain.categories import resolve_category
 from ..domain.models import load_profile
-from ..domain.periods import period_bounds
 from .deps import bad_request, current_user_id, not_found
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
